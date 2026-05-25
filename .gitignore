@@ -1,0 +1,5 @@
+nextjs/node_modules/
+nextjs/.next/
+nextjs/.env*.local
+**/.DS_Store
+.claude/
