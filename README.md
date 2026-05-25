@@ -1,66 +1,65 @@
-# webhost — Multi-Language Docker Dev Stack
+# webhost — Multi-Language Web Stack with Shared PostgREST API
 
-Three web servers running on the same Docker network, accessible from your browser on localhost.
+Three web apps (Python / PHP / Next.js) sharing one Postgres database through
+a single auto-generated REST API ([PostgREST](https://postgrest.org)).
+No DB driver in any app — they all speak HTTP/JSON.
 
-| Service | Language | URL | Status Page |
-|---------|----------|-----|-------------|
-| Python Flask | Python 3.12 | http://localhost:8001 | http://localhost:8001/status |
-| PHP Apache | PHP 8.3 | http://localhost:8002 | http://localhost:8002/status.php |
-| Next.js | Node 20 / React 18 | http://localhost:8003 | http://localhost:8003/status |
+## Stack
 
-All containers share the `webnet` bridge network and can reach each other by container name:
-- `http://python_app:5000`
-- `http://php_app:80`
-- `http://nextjs_app:3000`
+| Container | URL | Tech |
+|-----------|-----|------|
+| `postgres_db` | localhost:5432 | Postgres 16 |
+| `postgrest_api` | http://localhost:8000 | PostgREST 12 |
+| `python_app` | http://localhost:8001 | Flask |
+| `php_app` | http://localhost:8002 | PHP 8.3 + Apache |
+| `nextjs_app` | http://localhost:8003 | Next.js 14 |
 
-## Requirements
-
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-
-## Quick Start
+## Quick start
 
 ```bash
-docker compose up --build
+docker compose up -d
+bash test.sh                 # 15 end-to-end checks
 ```
 
-First build downloads base images (~500 MB). Subsequent starts are fast.
+Open any of the three apps in your browser, click *Items* — all show the same
+data fetched from `http://postgrest:3000/items`.
 
-To stop:
+## Documentation
 
-```bash
-docker compose down
-```
+| Doc | What it covers |
+|-----|----------------|
+| [docs/01-architecture.md](docs/01-architecture.md) | Diagram, services, data flow, trade-offs |
+| [docs/02-configuration.md](docs/02-configuration.md) | docker-compose, env vars, init scripts, prod checklist |
+| [docs/03-testing.md](docs/03-testing.md) | Test script, manual matrix, common failures |
+| [docs/04-usage.md](docs/04-usage.md) | Query syntax, CRUD examples, calling from each language |
 
-## Project Structure
+## Project layout
 
 ```
 webhost/
 ├── docker-compose.yml
-├── python/
-│   ├── Dockerfile        # python:3.12-slim
-│   ├── requirements.txt
-│   └── app.py            # Flask app + /status route
-├── php/
-│   ├── Dockerfile        # php:8.3-apache
-│   ├── index.php
-│   └── status.php        # System info page
-└── nextjs/
-    ├── Dockerfile        # node:20-alpine multi-stage build
-    ├── next.config.js
-    ├── package.json
-    └── app/
-        ├── layout.js
-        ├── page.js
-        └── status/
-            └── page.js   # System info page (dynamic SSR)
+├── test.sh                              # end-to-end test runner
+├── README.md
+├── docs/
+│   ├── 01-architecture.md
+│   ├── 02-configuration.md
+│   ├── 03-testing.md
+│   └── 04-usage.md
+├── postgres/init/
+│   └── 01_postgrest_setup.sql           # schema + roles + sample data
+├── python/                              # Flask app
+├── php/                                 # PHP + Apache
+└── nextjs/                              # Next.js 14 (standalone build)
 ```
 
-## Status Pages
+## Adding a new table
 
-Each service exposes a `/status` page showing:
-- Runtime version (Python / PHP / Node.js)
-- Platform, OS, hostname
-- CPU count & model
-- Memory usage
-- Current timestamp (UTC)
-- All environment variables
+```sql
+CREATE TABLE api.posts (id SERIAL PRIMARY KEY, title TEXT NOT NULL);
+GRANT SELECT, INSERT, UPDATE, DELETE ON api.posts TO web_anon;
+GRANT USAGE, SELECT ON SEQUENCE api.posts_id_seq TO web_anon;
+NOTIFY pgrst, 'reload schema';
+```
+
+That's it — `http://localhost:8000/posts` works immediately.
+No code change in any of the three apps. See [docs/04-usage.md](docs/04-usage.md).

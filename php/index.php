@@ -5,6 +5,9 @@
     <h1>PHP App</h1>
     <p>PHP version: <strong><?= htmlspecialchars(phpversion()) ?></strong></p>
     <p>Running on port <strong>8002</strong></p>
-    <p><a href="/status.php">View System Status</a></p>
+    <p>
+      <a href="/status.php">View System Status</a> |
+      <a href="/items.php">Items (via PostgREST)</a>
+    </p>
 </body>
 </html>
